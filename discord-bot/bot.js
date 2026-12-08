@@ -1,7 +1,7 @@
 'use strict';
 // Pawniac Discord bot: welcome ping, /profile, Guess the player, dead-chat reviver. Runs on GitHub Actions (see .github/workflows/discordbot.yml).
 const fs = require('fs'), path = require('path');
-const {Client, GatewayIntentBits, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, Events} = require('discord.js');
+const {Client, GatewayIntentBits, EmbedBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, Events} = require('discord.js');
 const L = require('./logic');
 
 const env = process.env;
@@ -69,6 +69,16 @@ async function profileEmbed(name){
   if(bio) e.setDescription(bio);
   if(bits.length) e.setFooter({text: bits.join('  |  ')});
   return e;
+}
+
+// Profile picture: the site stores it as a data URL at hb/avatar/<name>. Returns an attachment, or null when there is none.
+async function avatarFile(name){
+  try{
+    const d = await getJson('avatar/' + encodeURIComponent(name));
+    const m = typeof d === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+\/=]+)$/.exec(d);
+    if(!m) return null;
+    return new AttachmentBuilder(Buffer.from(m[2], 'base64'), {name: 'avatar.' + (m[1] === 'jpeg' ? 'jpg' : m[1])});
+  }catch(e){ return null; }
 }
 
 // ---------------- Guess the player ----------------
@@ -166,7 +176,9 @@ client.on(Events.InteractionCreate, async i => {
       await i.deferReply();
       const name = await resolveName(i.options.getString('username', true));
       if(!name){ await i.editReply('I could not find that player. Check the username and try again.'); return; }
-      await i.editReply({embeds: [await profileEmbed(name)]});
+      const [emb, pic] = await Promise.all([profileEmbed(name), avatarFile(name)]);
+      if(pic) emb.setThumbnail('attachment://' + pic.name);
+      await i.editReply(pic ? {embeds: [emb], files: [pic]} : {embeds: [emb]});
     } else if(i.commandName === 'guess'){
       const ch = GUESS ? await client.channels.fetch(GUESS) : i.channel;
       if(round){ await i.reply({content: 'A round is already running.', ephemeral: true}); return; }
