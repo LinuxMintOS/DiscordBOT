@@ -3,7 +3,7 @@
   "guess": "1568896477072457848",
   "chat": "1568896477072457848",
   "guessAtIST": "20:00",
-  "quietHours": 3,
+  "reviveEveryHours": 3,
   "maxRevivesPerDay": 8,
   "reviveFromHour": 0,
   "reviveToHour": 24,
