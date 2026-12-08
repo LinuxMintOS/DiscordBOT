@@ -1,0 +1,13 @@
+{
+  "welcome": "1568896477072457848",
+  "guess": "1568896477072457848",
+  "chat": "1568896477072457848",
+  "guessAtIST": "20:00",
+  "quietHours": 3,
+  "maxRevivesPerDay": 8,
+  "reviveFromHour": 0,
+  "reviveToHour": 24,
+  "clueSeconds": 30,
+  "_note": "Channel values can be a channel name (like welcome) or a channel ID. Change them to match your server. None of this is secret.",
+  "guildId": "1568893018189074513"
+}
