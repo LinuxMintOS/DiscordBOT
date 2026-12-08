@@ -11,7 +11,7 @@ const TOKEN = env.DISCORD_TOKEN, GUILD = env.DISCORD_GUILD_ID || cfg.guildId || 
 let WELCOME = env.WELCOME_CHANNEL_ID || cfg.welcome || '', GUESS = env.GUESS_CHANNEL_ID || cfg.guess || '', CHAT = env.CHAT_CHANNEL_ID || cfg.chat || '';   // a name or an ID; turned into an ID once the bot is online
 const GUESS_AT = String(env.GUESS_AT_IST || cfg.guessAtIST || '20:00').split(':'), GUESS_MIN = (+GUESS_AT[0] || 20) * 60 + (+GUESS_AT[1] || 0);
 const num = (v, d) => (v === undefined || v === null || v === '' || isNaN(+v)) ? d : +v;
-const QUIET_H = num(env.QUIET_HOURS ?? cfg.quietHours, 3), MAX_REVIVES = num(env.MAX_REVIVES_PER_DAY ?? cfg.maxRevivesPerDay, 8), FROM_H = num(env.REVIVE_FROM_HOUR ?? cfg.reviveFromHour, 0), TO_H = num(env.REVIVE_TO_HOUR ?? cfg.reviveToHour, 24), MIN_GAP_H = QUIET_H;   // any hour, 3 quiet hours, at most 1 every 3 hours
+const MAX_REVIVES = num(env.MAX_REVIVES_PER_DAY ?? cfg.maxRevivesPerDay, 8), FROM_H = num(env.REVIVE_FROM_HOUR ?? cfg.reviveFromHour, 0), TO_H = num(env.REVIVE_TO_HOUR ?? cfg.reviveToHour, 24), EVERY_H = num(env.REVIVE_EVERY_HOURS ?? cfg.reviveEveryHours, 3);   // one question or hot take every 3 hours, whether or not chat is quiet
 const RUN_MIN = +env.RUN_MINUTES || 330, CLUE_MS = num(env.CLUE_SECONDS ?? cfg.clueSeconds, 30) * 1000;
 const DB = 'https://anythingchess-46f24-default-rtdb.firebaseio.com/hb';
 if(!TOKEN){ console.error('DISCORD_TOKEN is not set'); process.exit(1); }
@@ -143,11 +143,9 @@ async function reviveTick(){
     if(h < FROM_H || h >= TO_H) return;
     const ch = await client.channels.fetch(CHAT);
     const msgs = [...(await ch.messages.fetch({limit: 100})).values()].sort((a, b) => b.createdTimestamp - a.createdTimestamp);
-    const last = msgs[0];
-    if(last && (last.author.id === client.user.id || now - last.createdTimestamp < QUIET_H * 3600000)) return;
     const mine = msgs.filter(m => m.author.id === client.user.id && HOT_RE.test(m.content));
     if(mine.filter(m => m.createdTimestamp >= L.istMidnight(now)).length >= MAX_REVIVES) return;
-    if(mine[0] && now - mine[0].createdTimestamp < MIN_GAP_H * 3600000) return;
+    if(mine[0] && now - mine[0].createdTimestamp < EVERY_H * 3600000 - 6 * 60000) return;   // 6 minutes of slack so the 5 minute check does not drift
     const lastType = mine[0] ? HOT_RE.exec(mine[0].content)[1] : 'Hot take';   // so the first post is a question
     const type = lastType === 'Hot take' ? 'Question' : 'Hot take';
     const bank = prompts[type === 'Hot take' ? 'hot' : 'question'];
