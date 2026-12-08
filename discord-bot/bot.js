@@ -38,15 +38,16 @@ async function resolveName(input){
     const uid = await getJson('accountLower/' + n.toLowerCase());
     if(typeof uid === 'string'){ const exact = await getJson('usernameByUid/' + uid); if(typeof exact === 'string' && exact) return exact; }
   }catch(e){ log('lookup error', e.message); }
-  // not an exact match: look for the same name in a different case
+  // last resort: look for the same name in a different case in every public list of players
   const lower = n.toLowerCase();
-  for(const node of ['profile', 'leaderboard']){
+  for(const node of ['leaderboardStd', 'leaderboard', 'leaderboardAuc', 'leaderboardDbl', 'profile', 'stats', 'titles', 'country']){
     try{
       const keys = Object.keys((await getJson(node + '?shallow=true')) || {});
       const hit = keys.find(k => k.toLowerCase() === lower);
       if(hit) return hit;
-    }catch(e){}
+    }catch(e){ log('lookup error in ' + node, e.message); }
   }
+  log('profile lookup: no player found for "' + n + '"');
   return null;
 }
 function flag(code){
