@@ -30,9 +30,14 @@ async function getJson(p){
   return r.json();
 }
 async function resolveName(input){
-  const n = String(input || '').trim();
+  const n = String(input || '').trim().replace(/^@/, '');
   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)) return null;
-  if(await getJson('account/' + n)) return n;
+  try{ if(await getJson('account/' + n)) return n; }catch(e){ log('lookup error', e.message); }
+  // any capitalisation: accountLower/<lowercase> holds the account's uid, usernameByUid/<uid> holds the exact name
+  try{
+    const uid = await getJson('accountLower/' + n.toLowerCase());
+    if(typeof uid === 'string'){ const exact = await getJson('usernameByUid/' + uid); if(typeof exact === 'string' && exact) return exact; }
+  }catch(e){ log('lookup error', e.message); }
   // not an exact match: look for the same name in a different case
   const lower = n.toLowerCase();
   for(const node of ['profile', 'leaderboard']){
