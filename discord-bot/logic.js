@@ -64,6 +64,8 @@ function buildMatcher(players){
     const compact = g.replace(/ /g, '');
     if(orders.some(function(o){ return o.replace(/ /g, '') === compact; })) return true;
     if(g.length >= 3 && holders[g] && holders[g].size === 1 && holders[g].has(player)) return true;
+    // A first name also counts when nobody else from the same country shares it (the country is always the first clue).
+    if(g.length >= 3 && g === norm(player.first) && !players.some(function(o){ return o !== player && o.fed === player.fed && norm(o.first) === g; })) return true;
     return false;
   };
 }
