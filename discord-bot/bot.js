@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path');
 const {Client, GatewayIntentBits, EmbedBuilder, AttachmentBuilder, PermissionFlagsBits, SlashCommandBuilder, Events} = require('discord.js');
 const L = require('./logic');
+const CMD = require('./commands');
 
 const env = process.env;
 // Settings live in config.json (nothing in it is secret). The only secret is DISCORD_TOKEN. Environment variables, if set, win over config.json.
@@ -172,10 +173,15 @@ client.on(Events.GuildMemberAdd, async member => {
     await ch.send({content: 'Hi ' + member.toString() + '! Welcome to Pawniac\'s Discord server. Hope you enjoy your stay here and on the website.', allowedMentions: {users: [member.id]}});
   }catch(e){ log('welcome error', e.message); }
 });
-client.on(Events.MessageCreate, m => { handleGuess(m).catch(e => log('guess error', e.message)); });
+client.on(Events.MessageCreate, m => {
+  if(m.author.bot) return;
+  const c = CMD.parseBang(m.content);
+  if(c){ const out = CMD.reply(EmbedBuilder, c); if(out) m.reply(Object.assign({allowedMentions: {repliedUser: false}}, out)).catch(e => log('command reply error', e.message)); return; }
+  handleGuess(m).catch(e => log('guess error', e.message)); });
 client.on(Events.InteractionCreate, async i => {
   try{
     if(!i.isChatInputCommand()) return;
+    if(CMD.NAMES.indexOf(i.commandName) > -1){ await i.reply(CMD.reply(EmbedBuilder, i.commandName)); return; }
     if(i.commandName === 'profile'){
       await i.deferReply();
       const name = await resolveName(i.options.getString('username', true));
@@ -215,6 +221,7 @@ client.once(Events.ClientReady, async c => {
   CHAT = await findChannel(guild, CHAT, 'the chat reviver');
   const cmds = [
     new SlashCommandBuilder().setName('profile').setDescription('Show a Pawniac player profile').addStringOption(o => o.setName('username').setDescription('Pawniac username').setRequired(true)),
+    ...CMD.NAMES.map(n => new SlashCommandBuilder().setName(n).setDescription(CMD.DESC[n])),
     new SlashCommandBuilder().setName('guess').setDescription('Staff: start a Guess the player round now').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   ].map(x => x.toJSON());
   try{
