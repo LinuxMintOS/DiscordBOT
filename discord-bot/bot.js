@@ -144,23 +144,51 @@ async function scheduleTick(){
 
 // ---------------- dead-chat reviver ----------------
 const HOT_RE = /^@here \*\*(Hot take|Question):\*\* /;
+let revPosts = null;   // every earlier hot take / question of the bot, newest first (read once, then kept up to date)
+async function scanPosts(ch){
+  const posts = []; let before;
+  for(let i = 0; i < 40; i++){      // up to 4000 messages back
+    const batch = await ch.messages.fetch(before ? {limit: 100, before} : {limit: 100});
+    if(!batch.size) break;
+    const arr = [...batch.values()];
+    arr.forEach(m => { if(m.author.id === client.user.id && HOT_RE.test(m.content)) posts.push({ts: m.createdTimestamp, content: m.content}); });
+    before = arr[arr.length - 1].id;
+  }
+  return posts.sort((a, b) => b.ts - a.ts);
+}
+// tells the staff channel once (not again after a restart) that a kind of prompt is used up
+async function tellOut(type){
+  try{
+    const mark = 'Out of ' + (type === 'Hot take' ? 'hot takes' : 'questions');
+    const sc = client.channels.cache.find(c => c.name === 'staff-chat' && c.isTextBased && c.isTextBased());
+    if(!sc){ log(mark + ' (no staff-chat channel to tell)'); return; }
+    const recent = [...(await sc.messages.fetch({limit: 50})).values()];
+    if(recent.some(m => m.author.id === client.user.id && m.content.indexOf(mark) === 0)) return;
+    await sc.send(mark + ': the chat reviver has asked every one in data/prompts.json. Add more there to keep it going (it stops asking that kind until you do).');
+    log(mark);
+  }catch(e){ log('tellOut error', e.message); }
+}
 async function reviveTick(){
   try{
     if(!CHAT || round) return;   // no hot take or question in the middle of a Guess the player round
     const now = Date.now(), h = L.ist(now).getUTCHours();
     if(h < FROM_H || h >= TO_H) return;
     const ch = await client.channels.fetch(CHAT);
-    const msgs = [...(await ch.messages.fetch({limit: 100})).values()].sort((a, b) => b.createdTimestamp - a.createdTimestamp);
-    const mine = msgs.filter(m => m.author.id === client.user.id && HOT_RE.test(m.content));
-    if(mine.filter(m => m.createdTimestamp >= L.istMidnight(now)).length >= MAX_REVIVES) return;
-    if(mine[0] && now - mine[0].createdTimestamp < EVERY_H * 3600000 - 6 * 60000) return;   // 6 minutes of slack so the 5 minute check does not drift
+    if(!revPosts) revPosts = await scanPosts(ch);
+    const mine = revPosts;
+    if(mine.filter(m => m.ts >= L.istMidnight(now)).length >= MAX_REVIVES) return;
+    if(mine[0] && now - mine[0].ts < EVERY_H * 3600000 - 6 * 60000) return;   // 6 minutes of slack so the 5 minute check does not drift
     const lastType = mine[0] ? HOT_RE.exec(mine[0].content)[1] : 'Hot take';   // so the first post is a question
-    const type = lastType === 'Hot take' ? 'Question' : 'Hot take';
-    const bank = prompts[type === 'Hot take' ? 'hot' : 'question'];
     const used = mine.map(m => m.content);
-    const fresh = bank.filter(t => !used.some(u => u.indexOf(t) > -1));
-    const text = (fresh.length ? fresh : bank)[Math.floor(Math.random() * (fresh.length ? fresh.length : bank.length))];
+    let type = lastType === 'Hot take' ? 'Question' : 'Hot take', text = L.pickPrompt(prompts[type === 'Hot take' ? 'hot' : 'question'], used);
+    if(text === null){        // this kind is used up: say so, and carry on with the other kind if it has any left
+      await tellOut(type);
+      type = type === 'Hot take' ? 'Question' : 'Hot take';
+      text = L.pickPrompt(prompts[type === 'Hot take' ? 'hot' : 'question'], used);
+      if(text === null){ await tellOut(type); return; }
+    }
     const sent = await ch.send({content: '@here **' + type + ':** ' + text, allowedMentions: {parse: ['everyone']}});
+    revPosts.unshift({ts: sent.createdTimestamp || now, content: sent.content || ('@here **' + type + ':** ' + text)});
     if(type === 'Hot take'){ await sent.react('👍').catch(() => {}); await sent.react('👎').catch(() => {}); }
     log('posted a ' + type);
   }catch(e){ log('revive error', e.message); }
