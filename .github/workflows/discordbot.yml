@@ -1,11 +1,18 @@
-# Runs the Pawniac Discord bot on GitHub Actions. A run lasts about 5.5 hours. The next run waits (concurrency) and starts when this one stops,
-# and the 30 minute schedule restarts the chain if it ever breaks. Expect a gap of about a minute at each restart.
+# Runs the Pawniac Discord bot on GitHub Actions. A run lasts about 5.5 hours (GitHub stops a run at 6 hours).
+# Three things start the next run, so one skipped trigger does not leave the bot offline:
+#   1. the schedule below (at minutes 7 and 37, because GitHub drops or delays runs at :00 and :30),
+#   2. the end of this workflow itself (workflow_run), which restarts it straight away,
+#   3. the Run workflow button.
+# Only one run is active at a time (concurrency); the next one waits and starts when the old one stops.
 # Needs the repo secret DISCORD_TOKEN. Everything else is in discord-bot/config.json.
 name: Discord bot
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "7,37 * * * *"
+  workflow_run:
+    workflows: ["Discord bot"]
+    types: [completed]
 permissions:
   contents: read
 concurrency:
