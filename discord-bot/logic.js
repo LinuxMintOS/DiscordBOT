@@ -103,4 +103,18 @@ function ist(ts){ return new Date((ts || Date.now()) + 5.5 * 3600000); }
 function istMidnight(ts){ const d = ist(ts); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 5.5 * 3600000; }
 function istHM(ts){ const d = ist(ts); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
 
-module.exports = {norm, parsePlayers, buildMatcher, makeClues, pointsFor, pickPlayer, ist, istMidnight, istHM, COUNTRY};
+// Which prompt to post next. "posts" are the texts of the bot's earlier posts, newest first (any number of them).
+// A prompt that was never posted is preferred. When every prompt has been used, the one posted longest ago is chosen,
+// so nothing repeats until the whole bank has been used once. Without "recycle" it returns null when the bank is used up.
+function pickPrompt(bank, posts, rnd, recycle){
+  rnd = rnd || Math.random;
+  const lastUse = t => { const i = posts.findIndex(p => p.indexOf(t) > -1); return i; };   // -1 = never, bigger = longer ago
+  const fresh = bank.filter(t => lastUse(t) === -1);
+  if(fresh.length) return fresh[Math.floor(rnd() * fresh.length)];
+  if(!recycle) return null;           // everything has been used: the caller decides what to do
+  let worst = -1, pool = [];
+  bank.forEach(t => { const i = lastUse(t); if(i > worst){ worst = i; pool = [t]; } else if(i === worst) pool.push(t); });
+  return pool[Math.floor(rnd() * pool.length)];
+}
+
+module.exports = {pickPrompt, norm, parsePlayers, buildMatcher, makeClues, pointsFor, pickPlayer, ist, istMidnight, istHM, COUNTRY};
