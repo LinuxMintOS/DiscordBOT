@@ -23,6 +23,7 @@ const prompts = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/prompts.js
 
 const client = new Client({intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]});
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+require('./staff').install(client, PermissionFlagsBits, log);   // !staffsetup (staff channel + Trial Mod role)
 
 // ---------------- /profile ----------------
 async function getJson(p){
